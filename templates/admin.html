@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Smart Parking — Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--green:#00e676;--red:#ff1744;--blue:#00b0ff;--gold:#ffab00;--bg:#090d14;--bg2:#0f1520;--border:#1a2535;--muted:#3a5070;--text:#b8cce0;}
+body{background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;padding:24px}
+h1{font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;letter-spacing:6px;color:var(--green);text-align:center;margin-bottom:4px}
+.sub{text-align:center;font-size:10px;color:var(--muted);letter-spacing:3px;margin-bottom:20px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.btn-back{color:var(--green);font-size:11px;letter-spacing:2px;text-decoration:none}
+.btn-ref{font-family:'Share Tech Mono',monospace;font-size:11px;padding:6px 16px;background:transparent;color:var(--blue);border:1px solid #00b0ff50;border-radius:5px;cursor:pointer;letter-spacing:1px}
+.btn-ref:hover{background:#00b0ff10}
+.stats{display:flex;gap:16px;justify-content:center;margin-bottom:22px;flex-wrap:wrap}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 28px;text-align:center}
+.sv{font-family:'Rajdhani',sans-serif;font-size:30px;font-weight:700}
+.sl{font-size:9px;color:var(--muted);letter-spacing:2px;margin-top:3px}
+.sec{font-size:10px;letter-spacing:3px;color:var(--muted);border-bottom:1px solid var(--border);padding-bottom:7px;margin:20px 0 10px;text-transform:uppercase}
+table{border-collapse:collapse;width:100%;margin-bottom:20px}
+th,td{border:1px solid var(--border);padding:9px 12px;text-align:center;font-size:11px}
+th{background:#0d1520;color:var(--muted);letter-spacing:2px;font-size:9px;text-transform:uppercase}
+.badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:9px;font-weight:bold;letter-spacing:1px}
+.b-free{background:#091e11;color:var(--green);border:1px solid #00e67640}
+.b-occ{background:#1e0910;color:var(--red);border:1px solid #ff174440}
+.b-left{background:#0a1220;color:var(--blue);border:1px solid #00b0ff40}
+.b-right{background:#0f0a20;color:#b39ddb;border:1px solid #7e57c240}
+.amt{color:var(--red);font-weight:bold}
+.bal{color:var(--green)}
+.empty td{color:var(--muted);font-style:italic}
+#live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px;animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+</style>
+</head>
+<body>
+<h1>&#9881; ADMIN DASHBOARD</h1>
+<div class="sub"><span id="live"></span>LIVE &mdash; auto-refreshes every 4s</div>
+
+<div class="topbar">
+  <a class="btn-back" href="/">&#8592; User View</a>
+  <button class="btn-ref" onclick="load()">&#10227; Refresh Now</button>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="sv" style="color:var(--green)" id="s-free">—</div><div class="sl">FREE SLOTS</div></div>
+  <div class="stat"><div class="sv" style="color:var(--red)"   id="s-occ">—</div><div class="sl">OCCUPIED</div></div>
+  <div class="stat"><div class="sv" style="color:var(--blue)">20</div><div class="sl">TOTAL SLOTS</div></div>
+  <div class="stat"><div class="sv" style="color:var(--gold)"  id="s-rev">&#x20B9;—</div><div class="sl">TODAY REVENUE</div></div>
+</div>
+
+<div class="sec">Parking Slots</div>
+<table>
+  <thead><tr><th>Slot ID</th><th>Zone</th><th>MST Weight</th><th>Status</th><th>FASTag</th><th>Entry Gate</th><th>Entry Time</th></tr></thead>
+  <tbody id="t-slots"><tr class="empty"><td colspan="7">Loading...</td></tr></tbody>
+</table>
+
+<div class="sec">Active Vehicles (Currently Parked)</div>
+<table>
+  <thead><tr><th>ID</th><th>FASTag</th><th>Slot</th><th>Zone</th><th>Entry Gate</th><th>Entry Time</th><th>FASTag Balance</th></tr></thead>
+  <tbody id="t-vehicles"><tr class="empty"><td colspan="7">Loading...</td></tr></tbody>
+</table>
+
+<div class="sec">Recent Transactions</div>
+<table>
+  <thead><tr><th>FASTag</th><th>Slot</th><th>Fee</th><th>Type</th><th>Time</th><th>Balance After</th></tr></thead>
+  <tbody id="t-txs"><tr class="empty"><td colspan="6">Loading...</td></tr></tbody>
+</table>
+
+<script>
+async function load(){
+  try{
+    const[slots,count,vehicles,txs]=await Promise.all([
+      fetch('/api/slots').then(r=>r.json()),
+      fetch('/api/count').then(r=>r.json()),
+      fetch('/api/vehicles').then(r=>r.json()),
+      fetch('/api/transactions').then(r=>r.json()),
+    ]);
+
+    document.getElementById('s-free').textContent=count.free;
+    document.getElementById('s-occ').textContent=count.occupied;
+    document.getElementById('s-rev').textContent='₹'+Math.round(count.revenue);
+
+    // Slots table
+    const sb=document.getElementById('t-slots');sb.innerHTML='';
+    slots.forEach(s=>{
+      const tr=document.createElement('tr');
+      const zoneLbl=s.zone==='left'?'<span class="badge b-left">LEFT (1–10)</span>':'<span class="badge b-right">RIGHT (11–20)</span>';
+      const statusLbl=s.status==='free'?'<span class="badge b-free">FREE</span>':'<span class="badge b-occ">OCCUPIED</span>';
+      tr.innerHTML=`<td>${s.slot_id}</td><td>${zoneLbl}</td><td>${s.mst_weight}</td><td>${statusLbl}</td>`+
+        `<td>${s.fastag_id||'—'}</td><td>${s.entry_gate||'—'}</td><td>${s.entry_time||'—'}</td>`;
+      sb.appendChild(tr);
+    });
+
+    // Vehicles table
+    const vb=document.getElementById('t-vehicles');vb.innerHTML='';
+    if(!vehicles.length){vb.innerHTML='<tr class="empty"><td colspan="7">No vehicles currently parked</td></tr>';}
+    else vehicles.forEach(v=>{
+      const tr=document.createElement('tr');
+      const zoneLbl=v.slot_id<=10?'<span class="badge b-left">LEFT</span>':'<span class="badge b-right">RIGHT</span>';
+      tr.innerHTML=`<td>${v.id}</td><td>${v.fastag_id}</td><td>${v.slot_id}</td><td>${zoneLbl}</td>`+
+        `<td>${v.entry_gate}</td><td>${new Date(v.entry_time).toLocaleString()}</td>`+
+        `<td class="bal">&#x20B9;${parseFloat(v.balance).toFixed(2)}</td>`;
+      vb.appendChild(tr);
+    });
+
+    // Transactions table
+    const tb=document.getElementById('t-txs');tb.innerHTML='';
+    if(!txs.length){tb.innerHTML='<tr class="empty"><td colspan="6">No transactions yet</td></tr>';}
+    else txs.forEach(t=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${t.fastag_id}</td><td>${t.slot_id||'—'}</td>`+
+        `<td class="amt">&#x20B9;${parseFloat(t.amount).toFixed(2)}</td>`+
+        `<td>${t.type.replace('_',' ').toUpperCase()}</td>`+
+        `<td>${new Date(t.timestamp).toLocaleString()}</td>`+
+        `<td class="bal">&#x20B9;${parseFloat(t.current_balance).toFixed(2)}</td>`;
+      tb.appendChild(tr);
+    });
+  }catch(e){console.error('Admin load error:',e);}
+}
+load();
+setInterval(load,4000);
+</script>
+</body>
+</html>

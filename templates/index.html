@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Parking System</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --green:#00e676;--red:#ff1744;--blue:#00b0ff;--gold:#ffab00;
+  --bg:#090d14;--bg2:#0f1520;--border:#1a2535;--muted:#3a5070;--text:#b8cce0;
+}
+body{background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;min-height:100vh;text-align:center;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:40px 40px;opacity:.22;pointer-events:none;z-index:0}
+header{position:relative;z-index:1;padding:18px 0 4px}
+h1{font-family:'Rajdhani',sans-serif;font-size:30px;font-weight:700;letter-spacing:8px;color:var(--green);text-shadow:0 0 30px #00e67650;text-transform:uppercase}
+h2{font-size:10px;color:var(--muted);letter-spacing:4px;margin-top:3px}
+.hud{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;margin:10px auto;background:var(--bg2);border:1px solid var(--border);border-radius:10px;width:fit-content;overflow:hidden}
+.stat-box{padding:10px 28px}
+.stat-divider{width:1px;height:52px;background:var(--border)}
+.stat-val{font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700}
+.free-val{color:var(--green)}
+.occ-val{color:var(--red)}
+.stat-label{font-size:9px;color:var(--muted);letter-spacing:2px;margin-top:1px}
+.controls{position:relative;z-index:1;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:8px auto;padding:0 12px}
+.entry-btn,.exit-btn{display:flex;flex-direction:column;align-items:center;padding:9px 16px;font-family:'Share Tech Mono',monospace;background:transparent;border-radius:7px;cursor:pointer;transition:all .15s;min-width:118px}
+.btn-icon{font-size:13px;margin-bottom:2px}
+.btn-text{font-size:11px;letter-spacing:1px;font-weight:bold}
+.btn-sub{font-size:9px;opacity:.5;letter-spacing:1px;margin-top:2px}
+.entry-btn{color:var(--green);border:1px solid #00e67650}
+.entry-btn:hover{background:#00e67612;border-color:var(--green)}
+.entry-btn:disabled,.exit-btn:disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
+.exit-btn{color:var(--red);border:1px solid #ff174450}
+.exit-btn:hover{background:#ff174412;border-color:var(--red)}
+.sel-panel{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 10px;border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.sel-label{font-size:9px;color:var(--muted);letter-spacing:2px}
+#selected-info{font-size:11px;color:var(--gold);min-width:150px}
+#btn-deselect{font-family:'Share Tech Mono',monospace;font-size:9px;padding:3px 10px;background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:4px;cursor:pointer;letter-spacing:1px}
+.status-bar{position:relative;z-index:1;font-size:11px;color:var(--blue);letter-spacing:1px;min-height:20px;margin:5px 0 4px;padding:0 16px}
+.legend{position:relative;z-index:1;display:flex;gap:18px;justify-content:center;font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:6px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:5px}
+.ld{width:8px;height:8px;border-radius:50%}
+.parking-map{position:relative;width:880px;height:570px;margin:0 auto 10px;background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;z-index:1}
+.road-h{position:absolute;width:100%;height:86px;top:50%;transform:translateY(-50%);background:#0d1520;border-top:1px solid #1e2d40;border-bottom:1px solid #1e2d40;z-index:2}
+.road-v{position:absolute;height:100%;width:86px;left:50%;transform:translateX(-50%);background:#0d1520;border-left:1px solid #1e2d40;border-right:1px solid #1e2d40;z-index:2}
+.road-x{position:absolute;width:86px;height:86px;top:50%;left:50%;transform:translate(-50%,-50%);background:#0a1018;z-index:3}
+.dash-h{position:absolute;top:50%;left:0;width:100%;height:2px;background:repeating-linear-gradient(90deg,#ffab0050 0,#ffab0050 14px,transparent 14px,transparent 28px);transform:translateY(-50%)}
+.dash-v{position:absolute;top:0;left:50%;width:2px;height:100%;background:repeating-linear-gradient(180deg,#ffab0050 0,#ffab0050 14px,transparent 14px,transparent 28px);transform:translateX(-50%)}
+.gate{position:absolute;font-size:9px;letter-spacing:2px;padding:4px 10px;border-radius:4px;z-index:6;font-weight:bold}
+.eg{background:#001a10;color:var(--green);border:1px solid #00e67640}
+.xg{background:#1a0008;color:var(--red);border:1px solid #ff174440}
+.ge1{top:11px;left:55px}.ge2{top:11px;right:55px}
+.gx1{bottom:11px;left:55px}.gx2{bottom:11px;right:55px}
+.pa{position:absolute;display:grid;grid-template-columns:repeat(2,106px);grid-template-rows:repeat(3,56px);gap:6px;z-index:4}
+.tl{top:44px;left:34px}.tr{top:44px;right:34px}
+.bl{bottom:44px;left:34px}.br{bottom:44px;right:34px}
+.slot{width:106px;height:56px;border-radius:6px;border:1px solid;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:pointer;transition:border-color .18s,background .18s;position:relative;overflow:hidden}
+.slot.free{background:#091e11;border-color:#00e67630;color:var(--green)}
+.slot.free:hover{background:#0e2e19;border-color:var(--green)}
+.slot.occ{background:#1e090d;border-color:#ff174430;color:var(--red)}
+.slot.occ:hover{border-color:#ff174470;background:#260d10}
+.slot.sel{border-color:var(--gold)!important;background:#1c1400!important}
+@keyframes pb{0%,100%{box-shadow:0 0 10px var(--green);border-color:var(--green)}50%{box-shadow:0 0 22px var(--green)}}
+.slot.best{animation:pb .65s infinite}
+.sn{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;line-height:1}
+.st{font-size:8px;color:var(--muted);letter-spacing:1px;margin-top:1px}
+.slot.occ .st{color:#ff174460}.slot.sel .st{color:var(--gold)!important}
+.car-a{position:absolute;z-index:20;pointer-events:none;transition:left 1.05s cubic-bezier(.4,0,.2,1),top 1.05s cubic-bezier(.4,0,.2,1);transform:translate(-50%,-50%)}
+.mini-car{position:absolute;top:1px;left:50%;transform:translateX(-50%)}
+@keyframes pi{from{transform:translate(-50%,-50%) scale(.78);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0d1520;border:1px solid var(--gold);border-radius:14px;padding:26px 42px;text-align:center;z-index:999;min-width:260px;animation:pi .3s ease}
+.popup h3{font-size:10px;color:var(--muted);letter-spacing:3px;margin-bottom:8px}
+.p-fee{font-family:'Rajdhani',sans-serif;font-size:48px;color:var(--gold);font-weight:700;margin:4px 0;line-height:1}
+.p-tag{font-size:11px;color:var(--muted);margin-bottom:3px}
+.p-info{font-size:11px;color:var(--green);margin-bottom:14px}
+.p-close{font-family:'Share Tech Mono',monospace;font-size:11px;padding:7px 24px;border:1px solid var(--gold);border-radius:5px;background:transparent;color:var(--gold);cursor:pointer;letter-spacing:2px}
+.p-close:hover{background:#ffab0015}
+.mst-bar{position:relative;z-index:1;font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:12px;padding:0 20px}
+.admin-link{position:relative;z-index:1;margin-bottom:20px}
+.admin-link a{color:var(--green);font-size:11px;letter-spacing:3px;text-decoration:none}
+.admin-link a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>&#x1F17F; SMART PARKING</h1>
+  <h2>KRUSKAL&apos;S MST ROUTING &middot; ZONE-LOCKED GATES &middot; 20 SLOTS</h2>
+</header>
+
+<div class="hud">
+  <div class="stat-box"><div class="stat-val free-val" id="hud-free">—</div><div class="stat-label">FREE SLOTS</div></div>
+  <div class="stat-divider"></div>
+  <div class="stat-box"><div class="stat-val occ-val" id="hud-occ">—</div><div class="stat-label">OCCUPIED</div></div>
+  <div class="stat-divider"></div>
+  <div class="stat-box"><div class="stat-val" style="color:var(--blue)">20</div><div class="stat-label">TOTAL</div></div>
+  <div class="stat-divider"></div>
+  <div class="stat-box"><div class="stat-val" style="color:var(--gold)" id="hud-rev">&#x20B9;—</div><div class="stat-label">TODAY REVENUE</div></div>
+</div>
+
+<div class="controls">
+  <button class="entry-btn" id="btn-e1" onclick="enterCar('entry1')">
+    <span class="btn-icon">&#9654;</span>
+    <span class="btn-text">ENTRY GATE 1</span>
+    <span class="btn-sub">Left zone 1&ndash;10</span>
+  </button>
+  <button class="entry-btn" id="btn-e2" onclick="enterCar('entry2')">
+    <span class="btn-icon">&#9654;</span>
+    <span class="btn-text">ENTRY GATE 2</span>
+    <span class="btn-sub">Right zone 11&ndash;20</span>
+  </button>
+
+  <div class="sel-panel">
+    <div class="sel-label">SELECTED FOR EXIT</div>
+    <div id="selected-info">— click an occupied slot —</div>
+    <button id="btn-deselect" style="display:none" onclick="deselect()">&#x2715; DESELECT</button>
+  </div>
+
+  <button class="exit-btn" id="btn-x1" onclick="exitCar('exit1')">
+    <span class="btn-icon">&#9664;</span>
+    <span class="btn-text">EXIT GATE 1</span>
+    <span class="btn-sub">Left zone 1&ndash;10</span>
+  </button>
+  <button class="exit-btn" id="btn-x2" onclick="exitCar('exit2')">
+    <span class="btn-icon">&#9664;</span>
+    <span class="btn-text">EXIT GATE 2</span>
+    <span class="btn-sub">Right zone 11&ndash;20</span>
+  </button>
+</div>
+
+<div id="status" class="status-bar">LOADING — connecting to server...</div>
+
+<div class="legend">
+  <span><div class="ld" style="background:#00e676"></div>FREE</span>
+  <span><div class="ld" style="background:#ff1744"></div>OCCUPIED (click to select)</span>
+  <span><div class="ld" style="background:#ffab00"></div>SELECTED FOR EXIT</span>
+  <span style="color:#2a4060">&#9135;</span>
+  <span>EXIT GATE 1 handles slots 1&ndash;10 only</span>
+  <span>EXIT GATE 2 handles slots 11&ndash;20 only</span>
+</div>
+
+<div class="parking-map" id="map">
+  <div class="gate eg ge1">&#9654; ENTRY 1</div>
+  <div class="gate eg ge2">ENTRY 2 &#9654;</div>
+  <div class="gate xg gx1">&#9664; EXIT 1</div>
+  <div class="gate xg gx2">EXIT 2 &#9664;</div>
+  <div class="road-h"><div class="dash-h"></div></div>
+  <div class="road-v"><div class="dash-v"></div></div>
+  <div class="road-x"></div>
+  <div class="pa tl" id="area-tl"></div>
+  <div class="pa bl" id="area-bl"></div>
+  <div class="pa tr" id="area-tr"></div>
+  <div class="pa br" id="area-br"></div>
+</div>
+
+<div class="mst-bar" id="mst-bar">Kruskal&apos;s MST: edges sorted by weight &rarr; Union-Find picks minimum-weight edge from gate to nearest free slot</div>
+<div class="admin-link"><a href="/admin">&#9881; ADMIN DASHBOARD</a></div>
+
+<script>
+// ── 10 Car colors ──────────────────────────────────────────────
+const COLORS=[
+  {b:'#e53935',r:'#b71c1c',w:'#90caf9'},
+  {b:'#1e88e5',r:'#1565c0',w:'#e3f2fd'},
+  {b:'#43a047',r:'#2e7d32',w:'#c8e6c9'},
+  {b:'#fb8c00',r:'#e65100',w:'#fff9c4'},
+  {b:'#8e24aa',r:'#6a1b9a',w:'#e1bee7'},
+  {b:'#00acc1',r:'#006064',w:'#e0f7fa'},
+  {b:'#f4511e',r:'#bf360c',w:'#fbe9e7'},
+  {b:'#c0ca33',r:'#827717',w:'#f9fbe7'},
+  {b:'#6d4c41',r:'#3e2723',w:'#efebe9'},
+  {b:'#546e7a',r:'#263238',w:'#eceff1'},
+];
+
+function mkCar(cidx,sz=42){
+  const c=COLORS[cidx%10];
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  s.setAttribute('width',sz);s.setAttribute('height',Math.round(26*sz/42));s.setAttribute('viewBox','0 0 42 26');
+  s.innerHTML=`<rect x="2" y="12" width="38" height="12" rx="4" fill="${c.b}"/>
+<rect x="8" y="5" width="26" height="12" rx="3" fill="${c.r}"/>
+<rect x="10" y="6" width="10" height="9" rx="2" fill="${c.w}" opacity=".88"/>
+<rect x="22" y="6" width="10" height="9" rx="2" fill="${c.w}" opacity=".88"/>
+<circle cx="9" cy="23" r="3.2" fill="#111"/><circle cx="9" cy="23" r="1.5" fill="#444"/>
+<circle cx="33" cy="23" r="3.2" fill="#111"/><circle cx="33" cy="23" r="1.5" fill="#444"/>
+<rect x="2" y="14" width="4" height="3" rx="1" fill="#ffe082"/>
+<rect x="36" y="14" width="4" height="3" rx="1" fill="#ef9a9a" opacity=".8"/>`;
+  return s;
+}
+
+// ── Map constants ──────────────────────────────────────────────
+const MW=880,MH=570,RX=MW/2,RY=MH/2;
+const GPOS={entry1:[100,16],entry2:[780,16],exit1:[100,MH-16],exit2:[780,MH-16]};
+
+function slotPos(id){
+  const cW=106,rH=56,g=6;
+  const oxL=34,oxR=MW-34-2*cW-g,oyT=44,oyB=MH-44-3*rH-2*g;
+  if(id>=1&&id<=5)   {const i=id-1;  return[oxL+(i%2)*(cW+g)+cW/2,oyT+Math.floor(i/2)*(rH+g)+rH/2];}
+  if(id>=6&&id<=10)  {const i=id-6;  return[oxL+(i%2)*(cW+g)+cW/2,oyB+Math.floor(i/2)*(rH+g)+rH/2];}
+  if(id>=11&&id<=15) {const i=id-11; return[oxR+(i%2)*(cW+g)+cW/2,oyT+Math.floor(i/2)*(rH+g)+rH/2];}
+  if(id>=16&&id<=20) {const i=id-16; return[oxR+(i%2)*(cW+g)+cW/2,oyB+Math.floor(i/2)*(rH+g)+rH/2];}
+  return[RX,RY];
+}
+
+// ── State (mirrors DB) ─────────────────────────────────────────
+// SS[slotId] = {status, fastag_id, color_idx, entry_gate, entry_time}
+const SS={};
+for(let i=1;i<=20;i++) SS[i]={status:'free'};
+let selSlot=null,busy=false;
+
+// ── Helpers ────────────────────────────────────────────────────
+function stat(m){document.getElementById('status').textContent=m;}
+function mst(m){document.getElementById('mst-bar').textContent=m;}
+function setBusy(v){
+  busy=v;
+  ['btn-e1','btn-e2','btn-x1','btn-x2'].forEach(id=>{document.getElementById(id).disabled=v;});
+}
+function moveCar(el,x,y){
+  return new Promise(res=>{requestAnimationFrame(()=>{el.style.left=x+'px';el.style.top=y+'px';setTimeout(res,1150);});});
+}
+
+// ── Build slot DOM ─────────────────────────────────────────────
+function buildSlots(){
+  [{el:'area-tl',ids:[1,2,3,4,5]},{el:'area-bl',ids:[6,7,8,9,10]},
+   {el:'area-tr',ids:[11,12,13,14,15]},{el:'area-br',ids:[16,17,18,19,20]}]
+  .forEach(({el,ids})=>{
+    const c=document.getElementById(el);
+    ids.forEach(n=>{
+      const d=document.createElement('div');
+      d.className='slot free';d.id='slot'+n;
+      d.innerHTML=`<span class="sn">${n}</span><span class="st">FREE</span>`;
+      d.onclick=()=>onSlotClick(n);
+      c.appendChild(d);
+    });
+  });
+}
+
+// ── Sync slot from API data ────────────────────────────────────
+function applySlot(row){
+  const el=document.getElementById('slot'+row.slot_id);
+  if(!el) return;
+  // Don't touch selected slot's border class
+  const wasSel=(selSlot===row.slot_id);
+  if(row.status==='free'){
+    SS[row.slot_id]={status:'free'};
+    el.className='slot free';
+    el.innerHTML=`<span class="sn">${row.slot_id}</span><span class="st">FREE</span>`;
+  } else {
+    SS[row.slot_id]={status:'occupied',fastag_id:row.fastag_id,color_idx:row.color_idx,
+                     entry_gate:row.entry_gate,entry_time:row.entry_time};
+    el.className='slot occ'+(wasSel?' sel':'');
+    const mini=mkCar(row.color_idx,30);mini.className='mini-car';
+    el.innerHTML=`<span class="sn">${row.slot_id}</span><span class="st">${(row.fastag_id||'').slice(-4)}</span>`;
+    el.appendChild(mini);
+  }
+}
+
+// ── Poll server every 4 s ──────────────────────────────────────
+async function pollStatus(){
+  try{
+    const[slots,count]=await Promise.all([
+      fetch('/api/slots').then(r=>r.json()),
+      fetch('/api/count').then(r=>r.json()),
+    ]);
+    slots.forEach(applySlot);
+    document.getElementById('hud-free').textContent=count.free;
+    document.getElementById('hud-occ').textContent=count.occupied;
+    document.getElementById('hud-rev').textContent='₹'+Math.round(count.revenue);
+  }catch(e){stat('Server error: '+e.message);}
+}
+
+// ── Slot click → select ────────────────────────────────────────
+function onSlotClick(id){
+  if(busy) return;
+  if(SS[id].status==='free'){stat('Slot '+id+' is FREE — park a car first');return;}
+  if(selSlot===id){deselect();return;}
+  if(selSlot!==null) document.getElementById('slot'+selSlot).classList.remove('sel');
+  selSlot=id;
+  document.getElementById('slot'+id).classList.add('sel');
+  document.getElementById('selected-info').textContent='Slot '+id+' | '+SS[id].fastag_id;
+  document.getElementById('btn-deselect').style.display='block';
+  stat('Selected Slot '+id+' ('+SS[id].fastag_id+') — click '+(id<=10?'EXIT GATE 1':'EXIT GATE 2')+' to exit');
+}
+function deselect(){
+  if(selSlot!==null) document.getElementById('slot'+selSlot).classList.remove('sel');
+  selSlot=null;
+  document.getElementById('selected-info').textContent='— click an occupied slot —';
+  document.getElementById('btn-deselect').style.display='none';
+}
+
+// ── ENTRY ──────────────────────────────────────────────────────
+async function enterCar(gate){
+  if(busy) return;
+  setBusy(true);
+  stat('Sending entry request for '+gate.toUpperCase()+'...');
+  try{
+    const res=await fetch('/api/enter',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({gate})
+    });
+    const data=await res.json();
+    if(data.error==='full'){stat('PARKING FULL — no slots available');setBusy(false);return;}
+    if(data.error){stat('Error: '+data.message);setBusy(false);return;}
+
+    const{slot_id,weight,fastag_id,color_idx}=data;
+    stat('Kruskal MST: '+gate.toUpperCase()+' → Slot '+slot_id+' (weight '+weight+') | '+fastag_id);
+    mst('Kruskal: edges sorted by weight → minimum edge ['+gate+' ↔ slot'+slot_id+'] weight='+weight+' via Union-Find');
+
+    // Pulse target slot
+    const slotEl=document.getElementById('slot'+slot_id);
+    slotEl.classList.add('best');
+
+    // Animate: gate → intersection → slot
+    const[gx,gy]=GPOS[gate],[sx,sy]=slotPos(slot_id);
+    const car=mkCar(color_idx);car.className='car-a';
+    car.style.cssText='left:'+gx+'px;top:'+gy+'px';
+    document.getElementById('map').appendChild(car);
+    car.getBoundingClientRect();
+    await moveCar(car,RX,RY);
+    await moveCar(car,sx,sy);
+    car.remove();
+
+    slotEl.classList.remove('best');
+    // Update local state from server data
+    SS[slot_id]={status:'occupied',fastag_id,color_idx,entry_gate:gate,entry_time:data.entry_time};
+    slotEl.className='slot occ';
+    const mini=mkCar(color_idx,30);mini.className='mini-car';
+    slotEl.innerHTML='<span class="sn">'+slot_id+'</span><span class="st">'+fastag_id.slice(-4)+'</span>';
+    slotEl.appendChild(mini);
+
+    stat('Parked: '+fastag_id+' → Slot '+slot_id+' via '+gate.toUpperCase()+' | MST weight '+weight);
+    await pollStatus();
+  }catch(e){stat('Network error: '+e.message);}
+  setBusy(false);
+}
+
+// ── EXIT ───────────────────────────────────────────────────────
+async function exitCar(exitGate){
+  if(busy) return;
+  const isLeft=exitGate==='exit1';
+  const zoneMin=isLeft?1:11,zoneMax=isLeft?10:20;
+
+  let targetId=null;
+  if(selSlot!==null){
+    if(selSlot<zoneMin||selSlot>zoneMax){
+      stat('Slot '+selSlot+' is in zone '+(isLeft?'11–20':'1–10')+
+           ' — use '+(isLeft?'EXIT GATE 2':'EXIT GATE 1')+' for that slot');
+      return;
+    }
+    if(SS[selSlot].status!=='occupied'){stat('Slot '+selSlot+' is already free');deselect();return;}
+    targetId=selSlot;
+  }
+
+  setBusy(true);
+  stat('Processing exit via '+exitGate.toUpperCase()+'...');
+
+  try{
+    const body=targetId?{exit_gate:exitGate,slot_id:targetId}:{exit_gate:exitGate};
+    const res=await fetch('/api/exit',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    });
+    const data=await res.json();
+
+    if(data.error==='wrong_zone'){stat(data.message);setBusy(false);return;}
+    if(data.error==='empty_zone'){stat(data.message);setBusy(false);return;}
+    if(data.error){stat('Error: '+data.message);setBusy(false);return;}
+
+    const{slot_id,fastag_id,fee,new_balance,duration_min,color_idx}=data;
+
+    // Get car color (from local state or server response)
+    const carColorIdx=color_idx!==undefined?color_idx:(SS[slot_id]?.color_idx||0);
+
+    // Deselect if this was selected
+    if(selSlot===slot_id) deselect();
+
+    // Free slot visually immediately
+    SS[slot_id]={status:'free'};
+    const slotEl=document.getElementById('slot'+slot_id);
+    slotEl.classList.remove('sel');
+    slotEl.className='slot free';
+    slotEl.innerHTML='<span class="sn">'+slot_id+'</span><span class="st">FREE</span>';
+
+    // Animate: slot → intersection → exit gate
+    const[sx,sy]=slotPos(slot_id),[gx,gy]=GPOS[exitGate];
+    const car=mkCar(carColorIdx);car.className='car-a';
+    car.style.cssText='left:'+sx+'px;top:'+sy+'px';
+    document.getElementById('map').appendChild(car);
+    car.getBoundingClientRect();
+
+    stat(fastag_id+' exiting: Slot '+slot_id+' → road → '+exitGate.toUpperCase()+'...');
+    mst('Exit: slot'+slot_id+' → intersection → '+exitGate.toUpperCase()+' | Fee: ₹'+fee+' | Balance: ₹'+new_balance.toFixed(2));
+
+    await moveCar(car,RX,RY);
+    await moveCar(car,gx,gy);
+    car.remove();
+
+    stat('EXITED: '+fastag_id+' via '+exitGate.toUpperCase()+' from Slot '+slot_id+' | Fee: ₹'+fee+' | ~'+duration_min+' min');
+    showPopup(fastag_id,fee,new_balance,duration_min,slot_id,exitGate.toUpperCase());
+    await pollStatus();
+  }catch(e){stat('Network error: '+e.message);}
+  setBusy(false);
+}
+
+// ── Fee Popup ──────────────────────────────────────────────────
+function showPopup(ftag,fee,newBal,dur,slotId,gate){
+  const p=document.createElement('div');p.className='popup';
+  p.innerHTML='<h3>PARKING FEE CHARGED</h3>'+
+    '<div class="p-fee">&#x20B9;'+fee+'</div>'+
+    '<div class="p-tag">'+ftag+'</div>'+
+    '<div class="p-info">Slot '+slotId+' &bull; '+gate+' &bull; ~'+dur+' min<br>'+
+    'FASTag balance: &#x20B9;'+newBal.toFixed(2)+'</div>'+
+    '<button class="p-close" onclick="this.parentElement.remove()">&#10003; PAID &mdash; CLOSE</button>';
+  document.body.appendChild(p);
+  setTimeout(()=>{if(p.parentElement)p.remove();},9000);
+}
+
+// ── Init ───────────────────────────────────────────────────────
+buildSlots();
+pollStatus().then(()=>stat('READY — Click ENTRY GATE to park \u2022 Click occupied slot to select \u2022 Then click EXIT GATE'));
+setInterval(pollStatus,4000);
+</script>
+</body>
+</html>
